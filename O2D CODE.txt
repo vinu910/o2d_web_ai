@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O2D Dashboard</title>
+<style>
+/* Layout: sticky top bar, shared filter bar, tabbed views (overview, records, daily, monthly, employees) */
+:root{--bg:#f4f6fa;--card:#fff;--ink:#17202e;--mut:#667388;--line:#dfe5ee;--pri:#2457d6;--pri-ink:#fff;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--info:#1d4ed8;--pur:#7e22ce;--head:#1f3a6e;--hover:#eef3ff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1520;--card:#182131;--ink:#e6ebf4;--mut:#93a0b5;--line:#2a364b;--pri:#5b8cff;--pri-ink:#0b1220;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--info:#7aa2ff;--pur:#c084fc;--head:#22355c;--hover:#1e2b44;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.mut{color:var(--mut)}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--line);background:var(--card);padding:8px 13px;border-radius:8px;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn:disabled{opacity:.55;cursor:default}
+input,select,textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-width:0}
+:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.wrap{max-width:1400px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:10px;padding-block:10px;flex-wrap:wrap}
+.top h1{margin:0;font-size:18px}
+.sp{flex:1}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-block:10px}
+.tab{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+.filters{display:grid;grid-template-columns:2fr repeat(6,1fr) auto;gap:8px;padding-bottom:12px}
+.sb{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--line);color:var(--ink);white-space:nowrap}
+.sb.ok{background:#dcfce7;color:#15803d}.sb.warn{background:#fef3c7;color:#b45309}.sb.bad{background:#fee2e2;color:#b91c1c}
+.sbs{display:flex;gap:4px;flex-wrap:wrap}
+.sc{min-width:110px;max-width:280px}
+.tw.tall{max-height:72vh}
+.acbox{position:fixed;z-index:80;max-height:260px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.25);max-width:92vw}
+.aco{display:flex;justify-content:space-between;gap:14px;padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.aco:last-child{border-bottom:0}.aco:hover{background:var(--hover)}.aco small{color:var(--mut);white-space:nowrap}
+.top .tabs{flex:1;min-width:0;padding-block:0}
+.top .tab{padding:5px 12px}
+@media(max-width:1100px){.top .tabs{order:5;flex:1 1 100%}}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 16px;cursor:pointer}
+.chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+.seg{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+th.h-m{background:#4a1233}th.h-g{background:#1f5f1f}th.h-r{background:#c00000}th.h-o{background:#d97706}
+.pt td.pi{color:var(--bad);font-weight:600}.pt td.pq{color:var(--bad);font-weight:700}
+.pt tr.sub td{border-top:1px dashed var(--line)}
+tr.tot td{font-weight:700;background:var(--hover)}
+.pt th{text-align:center}
+th.hs{background:#0f766e}
+td.ts{background:rgba(15,118,110,.08)}
+.plan{display:block;font-size:11px;color:var(--mut);margin-top:2px}
+.filters label{display:block;font-size:11px;color:var(--mut);margin-bottom:2px}
+.filters input,.filters select{width:100%}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.kpi .l{display:block;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b{display:inline-block;font-size:19px;font-weight:700;line-height:1.25;letter-spacing:-.01em;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi b.bad{color:var(--bad)}.kpi b.ok{color:var(--ok)}.kpi b.warn{color:var(--warn)}.kpi b.info{color:var(--info)}
+.kpi small{display:inline-block;margin-left:5px;font-size:11px;color:var(--mut)}
+.sh{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:2px 0 8px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;margin-bottom:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.panel h2{margin:0 0 10px;font-size:14px}
+.cv{position:relative;height:280px}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:0;background:var(--head);color:#fff;text-align:left;font-size:12px;padding:10px 12px;white-space:nowrap}
+td{padding:9px 12px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr:hover td{background:var(--hover)}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.pre{white-space:pre-line}
+.nw{white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--line);color:var(--ink)}
+.tag.DONE{background:#dcfce7;color:#15803d}.tag.SHORT,.tag.CANCEL{background:#fee2e2;color:#b91c1c}
+.tag.PEND{background:#dbeafe;color:#1d4ed8}.tag.PART{background:#f3e8ff;color:#7e22ce}.tag.PROC{background:#ffedd5;color:#c2410c}
+.pager{display:flex;align-items:center;gap:10px;justify-content:center;padding:12px}
+.empty{padding:36px;text-align:center;color:var(--mut)}
+.view{display:none}.view.on{display:block}
+.err{background:#fee2e2;color:#991b1b;border-radius:8px;padding:10px 12px;margin:10px 0}
+/* login */
+#login{max-width:380px;margin:12vh auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;display:grid;gap:12px}
+#login h1{margin:0;font-size:20px}
+body.in #login{margin:12px auto}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(10,15,25,.55);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:20px 10px}
+.ov.on{display:flex}
+.modal{background:var(--card);border-radius:14px;width:100%;max-width:880px}
+.mh,.mf{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;gap:8px}
+.mh{border-bottom:1px solid var(--line)}.mh h2{margin:0;font-size:16px}
+.mf{border-top:1px solid var(--line);justify-content:flex-end;position:sticky;bottom:0;background:var(--card);border-radius:0 0 14px 14px}
+.mb{padding:4px 16px 12px}
+.sec{margin:14px 0}
+.sec h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);display:flex;gap:8px;align-items:center}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.fg label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+.fg input,.fg select{width:100%}
+.ln{display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr 34px;gap:6px;margin-bottom:6px}
+.ln input{width:100%}
+.ln .x{border:none;background:#fee2e2;color:#b91c1c;border-radius:8px;cursor:pointer}
+.hint{font-size:12px;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#17202e;color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:99;max-width:90vw}
+#toast.bad{background:#b91c1c}
+@media(max-width:900px){.filters{grid-template-columns:1fr 1fr}.filters .full{grid-column:1/-1}}
+@media(max-width:760px){
+  .ln{grid-template-columns:1fr 1fr}.ln .x{height:34px}
+  .rec thead{display:none}
+  .rec,.rec tbody,.rec tr,.rec td{display:block;width:100%}
+  .rec tr{border-top:1px solid var(--line);padding:8px 4px}
+  .rec td{border:0;padding:3px 10px;display:flex;justify-content:space-between;gap:12px;text-align:right}
+  .rec td::before{content:attr(data-l);color:var(--mut);font-size:12px;text-align:left;flex:none}
+  .rec td.pre{white-space:pre-line}
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- Login -->
+<form id="login" hidden>
+  <h1>O2D Dashboard</h1>
+  <div class="mut">Sign in with your Supabase user to open the O2D records.</div>
+  <div><label for="lEmail" class="mut">Email</label><input id="lEmail" type="email" autocomplete="username" required style="width:100%"></div>
+  <div><label for="lPass" class="mut">Password</label><input id="lPass" type="password" autocomplete="current-password" required style="width:100%"></div>
+  <div id="lErr" class="err" hidden></div>
+  <button class="btn pri" id="lBtn" type="submit">Sign in</button>
+</form>
+
+<!-- App -->
+<div id="app" hidden>
+  <div class="top"><div class="wrap">
+    <h1>📦 O2D</h1>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-v="overview">Overview</button>
+      <button class="tab" data-v="records">Records</button>
+      <button class="tab" data-v="pend">Pending &amp; Payments</button>
+      <button class="tab" data-v="daily">Daily</button>
+      <button class="tab" data-v="monthly">Monthly</button>
+      <button class="tab" data-v="emp">Employees</button>
+      <button class="tab" data-v="follow">Follow-up</button>
+      <button class="tab" data-v="sheet">Full sheet</button>
+    </div>
+    <span id="who" hidden></span>
+    <button class="btn" id="bRefresh">⟳ Refresh</button>
+    <button class="btn pri" id="bNew">+ New record</button>
+    <button class="btn" id="bLogin" aria-expanded="false">👁 Show login</button>
+    <button class="btn" id="bOut">Sign out</button>
+  </div></div>
+
+  <div class="wrap">
+
+    <div class="filters">
+      <div class="full"><label for="fq">Search</label><input id="fq" placeholder="PO, company, item, invoice, status…"></div>
+      <div><label for="fFrom">PO date from</label><input id="fFrom" type="date"></div>
+      <div><label for="fTo">PO date to</label><input id="fTo" type="date"></div>
+      <div><label for="fStatus">Status</label><select id="fStatus"></select></div>
+      <div><label for="fCompany">Company</label><select id="fCompany"></select></div>
+      <div><label for="fEmp">Employee</label><select id="fEmp"></select></div>
+      <div><label for="fStep">Follow-up pending</label><select id="fStep">
+        <option value="">Any</option><option value="any">Any step pending</option><option value="0">Dispatched pending</option><option value="1">Check RM pending</option><option value="2">Start production pending</option><option value="3">Purchase RM pending</option></select></div>
+      <div style="align-self:end"><button class="btn" id="fClear">Clear</button></div>
+    </div>
+
+    <div id="loadErr" class="err" hidden></div>
+
+    <div class="sh">Summary</div>
+    <div class="kpis" id="kpis"></div>
+
+    <section class="view on" id="v-overview">
+      <div class="grid2">
+        <div class="panel"><h2>Orders by status</h2><div class="cv"><canvas id="c-status"></canvas></div></div>
+        <div class="panel"><h2>Orders per month</h2><div class="cv"><canvas id="c-month"></canvas></div></div>
+        <div class="panel"><h2>Order value per month (₹)</h2><div class="cv"><canvas id="c-amt"></canvas></div></div>
+        <div class="panel"><h2>Top 10 companies by value (₹)</h2><div class="cv"><canvas id="c-comp"></canvas></div></div>
+        <div class="panel"><h2>Follow-up: items done vs pending</h2><div class="cv"><canvas id="c-steps"></canvas></div></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-records">
+      <div class="tw"><table class="rec"><thead><tr>
+        <th>PO</th><th>PO date</th><th>Company</th><th>Location</th><th>Items</th><th>Status</th><th>Follow-up</th><th>Employee</th><th class="r">Amount (₹)</th><th></th>
+      </tr></thead><tbody id="tb"></tbody></table><div id="emptyR" class="empty" hidden>No records match these filters.</div></div>
+      <div class="pager"><button class="btn sm" id="pPrev">‹ Prev</button><span id="pInfo" class="mut"></span><button class="btn sm" id="pNext">Next ›</button></div>
+    </section>
+
+    <section class="view" id="v-daily">
+      <div class="panel" style="margin-bottom:14px"><h2>Orders per day (last 45 days in range)</h2><div class="cv"><canvas id="c-day"></canvas></div></div>
+      <div class="tw"><table><thead><tr><th>Date</th><th class="r">Orders</th><th class="r">Value (₹)</th><th class="r">Done</th><th class="r">Not done</th></tr></thead><tbody id="tDaily"></tbody></table></div>
+    </section>
+
+    <section class="view" id="v-monthly">
+      <div class="panel" style="margin-bottom:14px"><h2>Monthly orders and value</h2><div class="cv"><canvas id="c-month2"></canvas></div></div>
+      <div class="tw"><table><thead><tr><th>Month</th><th class="r">Orders</th><th class="r">Value (₹)</th><th class="r">Done</th><th class="r">Not done</th></tr></thead><tbody id="tMonthly"></tbody></table></div>
+    </section>
+
+    <section class="view" id="v-emp">
+      <div class="grid2">
+        <div class="panel"><h2>Orders by employee</h2><div class="cv"><canvas id="c-emp"></canvas></div></div>
+        <div class="panel"><h2>Value by employee (₹)</h2><div class="cv"><canvas id="c-empamt"></canvas></div></div>
+      </div>
+      <div class="tw"><table><thead><tr><th>Employee</th><th class="r">Orders</th><th class="r">Value (₹)</th><th class="r">Done</th><th class="r">Not done</th></tr></thead><tbody id="tEmp"></tbody></table></div>
+      <p class="hint">Records without an employee appear as “Unassigned”. Open a record and set Employee to assign it.</p>
+    </section>
+    <section class="view" id="v-pend">
+      <div class="sh">Pending &amp; payment summary</div>
+      <div class="kpis" id="pkpis"></div>
+      <div class="seg">
+        <button class="chip on" data-pm="items">Pending items</button>
+        <button class="chip" data-pm="pay">Payment pending</button>
+        <span class="sp"></span>
+        <button class="btn sm" id="pExport">⬇ Export CSV</button>
+      </div>
+      <div id="pm-items">
+        <div class="tw tall"><table class="pt"><thead><tr>
+          <th class="h-m">TIMESTAMP</th><th class="h-m">CUST PO</th><th class="h-m">PO DATE</th><th class="h-m">COMPANY NAME</th><th class="h-m">SIZE</th><th class="h-m">ORDER QTY</th>
+          <th class="h-g">SEND ITEM</th><th class="h-g">QTY</th><th class="h-g">DISPATCHED DATE</th><th class="h-g">INVOICE NO</th>
+          <th class="h-r">PENDING ITEM</th><th class="h-o">PENDING QTY</th><th class="h-r">DEL DATE</th><th class="h-r">DELIVERY</th><th class="h-m">EDIT</th>
+        </tr></thead><tbody id="pBody"></tbody></table></div>
+        <p class="hint">One line per item that still has quantity pending. Dispatch lines are listed under their item. Closed orders (DONE, SHORT CLOSE, CANCEL) are not shown.</p>
+      </div>
+      <div id="pm-pay" hidden>
+        <div class="grid2">
+          <div class="panel"><h2>Payment pending by company (₹, top 10)</h2><div class="cv"><canvas id="c-payco"></canvas></div></div>
+          <div class="panel"><h2>Payment pending by age since last dispatch (₹)</h2><div class="cv"><canvas id="c-payage"></canvas></div></div>
+        </div>
+        <div class="tw" style="margin-bottom:14px"><table><thead><tr><th>Company</th><th class="r">Orders</th><th class="r">Payment pending (₹)</th><th class="r">Oldest (days)</th></tr></thead><tbody id="payCo"></tbody></table></div>
+        <div class="tw tall"><table class="rec"><thead><tr><th>PO</th><th>PO date</th><th>Company</th><th>Invoice</th><th>Last dispatch</th><th class="r">Amount (₹)</th><th>Age</th><th></th></tr></thead><tbody id="payBody"></tbody></table></div>
+        <p class="hint">Payment pending = orders whose status is payment pending. Amount is the order's Total Amt. Age counts days since the last dispatch date.</p>
+      </div>
+    </section>
+
+    <section class="view" id="v-follow">
+      <div class="seg"><button class="btn sm" id="bSync">⟳ Force sync planned dates</button><span class="hint">Planned = TIMESTAMP+2 | TIMESTAMP+1 | Actual_1+7 | Planned F+2. Ye dates har baar page load par apne aap lagti hain aur Supabase me save ho jaati hain.</span></div>
+      <div class="panel" style="margin-bottom:14px"><h2>Follow-up progress (items done vs pending)</h2><div class="cv"><canvas id="c-steps2"></canvas></div></div>
+      <div class="tw tall"><table class="rec"><thead><tr><th>PO</th><th>Company</th><th>Status</th><th>Dispatched</th><th>Check RM</th><th>Start production</th><th>Purchase RM</th><th></th></tr></thead><tbody id="tFollow"></tbody></table></div>
+      <p class="hint">Each badge shows items done / total items for that step. The small date is the planned date. Click Edit to tick YES / NO per item.</p>
+    </section>
+
+    <section class="view" id="v-sheet">
+      <div class="tw tall"><table><thead id="shHead"></thead><tbody id="shBody"></tbody></table></div>
+      <div class="pager"><button class="btn sm" id="sPrev">‹ Prev</button><span id="sInfo" class="mut"></span><button class="btn sm" id="sNext">Next ›</button></div>
+    </section>
+    <div style="height:24px"></div>
+  </div>
+</div>
+
+<!-- Add / edit modal -->
+<div class="ov" id="ov"><div class="modal">
+  <div class="mh"><h2 id="mTitle"></h2><button class="btn sm" id="mClose">✕ Close</button></div>
+  <div class="mb">
+    <div class="sec"><h3>Order</h3><div class="fg">
+      <div><label for="f-po">Customer PO</label><input id="f-po"></div>
+      <div><label for="f-poDate">PO date</label><input id="f-poDate" type="date"></div>
+      <div><label for="f-company">Company</label><input id="f-company" list="dlCompany"></div>
+      <div><label for="f-loc">Location</label><input id="f-loc" list="dlLoc"></div>
+      <div><label for="f-emp">Employee</label><input id="f-emp" list="dlEmp"></div>
+      <div><label for="f-status">Status</label><select id="f-status"></select></div>
+    </div></div>
+    <div class="sec"><h3>Items (order qty, price, delivery date)</h3>
+      <div id="l-ord"></div><button class="btn sm" type="button" id="addOrd">+ Item</button></div>
+    <div class="sec"><h3>Dispatch (qty, date, invoice) <button class="btn sm" type="button" id="fillPend">Fill from pending</button></h3>
+      <div id="l-disp"></div><button class="btn sm" type="button" id="addDisp">+ Dispatch</button></div>
+    <div class="sec"><h3>Follow-up steps (YES / NO per item)</h3>
+      <div id="steps"></div>
+      <div class="hint">Tick = YES with the date. Planned dates and Time Delay stay as they are in the data.</div></div>
+    <div class="sec"><h3>Auto calculation</h3>
+      <div class="hint" id="calc"></div></div>
+    <div id="mErr" class="err" hidden></div>
+  </div>
+  <div class="mf"><button class="btn" id="mCancel">Cancel</button><button class="btn pri" id="mSave">💾 Save to Supabase</button></div>
+</div></div>
+<datalist id="dlCompany"></datalist><datalist id="dlLoc"></datalist><datalist id="dlEmp"></datalist><datalist id="dlItem"></datalist>
+<div id="acBox" class="acbox" hidden></div>
+<div id="sBox" class="acbox" hidden></div>
+<div id="toast"></div>
+
+<script>
+/* ===== CONFIG (publishable key is safe in the browser; RLS protects the data) ===== */
+var SUPABASE_URL = 'https://mjpykdnwgkxacpafkmct.supabase.co';
+var SUPABASE_KEY = 'sb_publishable_aBpmJIhzUUMlxoTv8MKWuw_DFYgpL0N';
+var TABLE = 'o2drecord';
+
+var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+var $ = function (id) { return document.getElementById(id); };
+var RAW = [], REC = [], VIEW = [], page = 0, PER = 50, editing = null, saving = false, charts = {};
+var ord = [], disp = [], stp = [], sPage = 0;
+
+/* Follow-up steps: Planned | Actual | Status (YES/NO per item, one per line) | Time Delay */
+var STEPS = [
+  { name: 'Dispatched', short: 'Disp', planned: 'Planned', actual: 'Actual', status: 'Status', delay: 'Time Delay' },
+  { name: 'Check RM', short: 'RM', planned: 'Planned F', actual: 'Actual_1', status: 'Status_1', delay: 'Time Delay_1' },
+  { name: 'Start production', short: 'Prod', planned: 'Planned F_1', actual: 'Actual_2', status: 'Status_2', delay: 'Time Delay_2' },
+  { name: 'Purchase RM', short: 'Purch', planned: 'Planned F_2', actual: 'Actual_3', status: 'Inform plant head / director', delay: 'Time Delay_3' }
+];
+/* Every column of the sheet, A to AG, in order (plus EMPLOYEE) */
+var SHEET_COLS = ['TIMESTAMP', 'CUST PO', 'PO DATE', 'COMPANY NAME', 'LOCATION', 'SIZE', 'Dup', 'PRICE', 'DEL DATE AS PER PO', 'SEND ITEM / DISPATCHED DATE & INVOICE NO', 'PENDING ITEM AUTO', 'DELIVERY F', 'SEND QTY (Auto)', 'EXTRA QTY ISSUED [M-N] F Auto', 'extra', 'TOTAL AMT', 'STATUS', 'QTY', 'ITEM', 'IMS ITEM AVAL', 'STOCK AVAIL', 'ITEM / QTY / STOCK', 'EMPLOYEE',
+  'Planned', 'Actual', 'Status', 'Time Delay', 'Planned F', 'Actual_1', 'Status_1', 'Time Delay_1', 'Planned F_1', 'Actual_2', 'Status_2', 'Time Delay_2', 'Planned F_2', 'Actual_3', 'Inform plant head / director', 'Time Delay_3'];
+var STEP_COLS = {}; STEPS.forEach(function (S) { [S.planned, S.actual, S.status, S.delay].forEach(function (c) { STEP_COLS[c] = 1; }); });
+function addDays(iso, n) { if (!iso) return ''; var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+/* Planned dates: 1st = TIMESTAMP+2, 2nd = TIMESTAMP+1, 3rd = 2nd Actual+7, 4th = 2nd Planned+2 */
+function planDates(r) {
+  var ts = toISO(r['TIMESTAMP']), sl = lines(r['Status_1']), al = lines(r['Actual_1']);
+  var a1 = al.map(function (x, i) { return isYes(sl[i]) ? toISO(x) : ''; }).filter(Boolean)[0];
+  return [addDays(ts, 2), addDays(ts, 1), a1 ? addDays(a1, 7) : '', addDays(ts, 3)];
+}
+function isYes(s) { return /^\s*(YES|Y|HAAN|HA|DONE)\s*$/i.test(String(s || '')); }
+function stepInfo(r) {
+  var n = lines(r['ITEM']).filter(Boolean).length;
+  if (!n) n = lines(r['SIZE']).filter(function (l) { return parseLine(l); }).length;
+  var PL = planDates(r);
+  return STEPS.map(function (S, si) {
+    var sl = lines(r[S.status]).filter(Boolean), yes = sl.filter(isYes).length, total = Math.max(n, sl.length);
+    return { yes: yes, total: total, pending: total > 0 && yes < total, planned: isoToDmy(PL[si]) };
+  });
+}
+function sbCls(s) { return s.total === 0 ? '' : (s.yes >= s.total ? 'ok' : (s.yes === 0 ? 'bad' : 'warn')); }
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+function key(s) { return norm(s).toUpperCase(); }
+function r2(n) { return Math.round(n * 100) / 100; }
+function pad2(n) { return ('0' + n).slice(-2); }
+function inr(n) { return Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
+function toast(m, bad) { var t = $('toast'); t.textContent = m; t.className = bad ? 'bad' : ''; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, bad ? 6000 : 2500); }
+
+/* dd-mm-yyyy or dd/mm/yyyy -> yyyy-mm-dd (or '') */
+function toISO(s) {
+  var iso = String(s || '').match(/^\s*(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return (Number(iso[1]) >= 2020 && Number(iso[1]) <= 2035) ? iso[1] + '-' + iso[2] + '-' + iso[3] : '';
+  var m = String(s || '').match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+  if (!m) return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? s : '';
+  var y = Number(m[3]); if (y < 2020 || y > 2035) return '';
+  return m[3] + '-' + pad2(m[2]) + '-' + pad2(m[1]);
+}
+function isoToDmy(iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+function today() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function nowStamp() { var d = new Date(); return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function lines(s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }); }
+function parseLine(l) { var m = String(l).trim().match(/^(.*\S)\s+(-?\d+(?:\.\d+)?)$/); return m ? { item: norm(m[1]), qty: parseFloat(m[2]) } : null; }
+function parseSend(l) {
+  var parts = String(l).split('—'), p = parseLine(parts[0]); if (!p) return null;
+  var rest = parts.slice(1).join('—'), i = rest.indexOf(' - ');
+  return { item: p.item, qty: p.qty, date: toISO(rest), invoice: i >= 0 ? rest.slice(i + 3).trim() : '' };
+}
+function stClass(s) {
+  var k = String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (k === 'DONE') return 'DONE'; if (k === 'CANCEL') return 'CANCEL'; if (k.indexOf('SHORT') === 0) return 'SHORT';
+  if (k.indexOf('PYM') === 0 || k.indexOf('PAYMENT') === 0) return 'PEND'; if (k.indexOf('PARTIAL') >= 0) return 'PART'; if (k.indexOf('PROCESS') === 0) return 'PROC'; return '';
+}
+function isDone(st) { return ['DONE', 'SHORT', 'CANCEL'].indexOf(stClass(st)) >= 0; }
+
+/* ===== load ===== */
+function normalize(r) {
+  var st = norm(r['STATUS']); if (/^\d/.test(st)) st = '(invalid)'; if (!st) st = '(blank)';
+  var amt = parseFloat(String(r['TOTAL AMT'] || '').replace(/,/g, '')); if (isNaN(amt)) amt = 0;
+  var iso = toISO(r['PO DATE']) || toISO(r['TIMESTAMP']);
+  return { raw: r, id: r.id, po: r['CUST PO'] || '', poDate: r['PO DATE'] || '', iso: iso, month: iso ? iso.slice(0, 7) : '', company: norm(r['COMPANY NAME']), loc: norm(r['LOCATION']),
+    size: r['SIZE'] || '', steps: stepInfo(r), status: st, emp: norm(r['EMPLOYEE']) || 'Unassigned', amt: amt,
+    hay: [r['CUST PO'], r['COMPANY NAME'], r['LOCATION'], r['SIZE'], r['SEND ITEM / DISPATCHED DATE & INVOICE NO'], r['STATUS'], r['EMPLOYEE']].join(' ').toLowerCase() };
+}
+async function load() {
+  $('loadErr').hidden = true;
+  var all = [], from = 0, step = 1000;
+  for (;;) {
+    var res = await sb.from(TABLE).select('*').order('id', { ascending: true }).range(from, from + step - 1);
+    if (res.error) { $('loadErr').textContent = 'Could not load records: ' + res.error.message; $('loadErr').hidden = false; return; }
+    all = all.concat(res.data); if (res.data.length < step) break; from += step;
+  }
+  var iv = await sb.from('ims_inventory').select('item_name,stock_qty,unit').order('item_name');
+  INV = iv.error ? [] : iv.data;
+  var pjobs = [];
+  all.forEach(function (raw) { var pt = plannedPatch(raw); if (!pt) return; if (Object.keys(pt).some(function (k) { return String(raw[k] || '') !== pt[k]; })) { pjobs.push({ id: raw.id, patch: pt }); Object.assign(raw, pt); } });
+  RAW = all; REC = all.map(normalize); REC.forEach(function (r, i) { r.sn = i + 1; }); buildAc();
+  fillFilters(); apply();
+  if (pjobs.length) autoSync(pjobs);
+}
+function fillFilters() {
+  var keep = { s: $('fStatus').value, c: $('fCompany').value, e: $('fEmp').value };
+  function uniq(f) { var o = {}; REC.forEach(function (r) { if (r[f]) o[r[f]] = 1; }); return Object.keys(o).sort(); }
+  function opts(label, arr) { return '<option value="">' + label + '</option>' + arr.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join(''); }
+  $('fStatus').innerHTML = opts('All statuses', uniq('status')); $('fCompany').innerHTML = opts('All companies', uniq('company')); $('fEmp').innerHTML = opts('All employees', uniq('emp'));
+  $('fStatus').value = keep.s; $('fCompany').value = keep.c; $('fEmp').value = keep.e;
+  $('dlCompany').innerHTML = uniq('company').map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+  $('dlLoc').innerHTML = uniq('loc').map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+  $('dlEmp').innerHTML = uniq('emp').filter(function (x) { return x !== 'Unassigned'; }).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+  var items = {}; RAW.forEach(function (r) { lines(r['ITEM']).forEach(function (i) { if (i) items[i] = 1; }); });
+  $('dlItem').innerHTML = Object.keys(items).sort().map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+}
+function apply() {
+  var q = $('fq').value.trim().toLowerCase(), f = $('fFrom').value, t = $('fTo').value, st = $('fStatus').value, co = $('fCompany').value, em = $('fEmp').value, sf = $('fStep').value;
+  VIEW = REC.filter(function (r) {
+    if (sf === 'any' && !r.steps.some(function (s) { return s.pending; })) return false;
+    if (sf !== '' && sf !== 'any' && !r.steps[Number(sf)].pending) return false;
+    if (st && r.status !== st) return false; if (co && r.company !== co) return false; if (em && r.emp !== em) return false;
+    if ((f || t) && !r.iso) return false; if (f && r.iso < f) return false; if (t && r.iso > t) return false;
+    if (q && r.hay.indexOf(q) < 0) return false; return true;
+  });
+  VIEW.sort(function (a, b) { return (b.iso || '').localeCompare(a.iso || '') || b.id - a.id; });
+  page = 0; sPage = 0; renderAll();
+}
+
+/* ===== grouping ===== */
+function group(keyFn) {
+  var m = {}; VIEW.forEach(function (r) { var k = keyFn(r); var g = m[k] || (m[k] = { k: k, n: 0, amt: 0, done: 0 }); g.n++; g.amt += r.amt; if (isDone(r.status)) g.done++; }); return m;
+}
+function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+var PAL = ['#2457d6', '#e07b1a', '#15803d', '#b91c1c', '#7e22ce', '#0e8f9c', '#a16207', '#be185d', '#64748b'];
+function chart(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  var ink = cssv('--mut'), line = cssv('--line');
+  cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false }, cfg.options || {});
+  cfg.options.plugins = Object.assign({ legend: { labels: { color: ink }, display: cfg.type === 'doughnut' } }, cfg.options.plugins || {});
+  if (cfg.type !== 'doughnut') { cfg.options.scales = { x: { ticks: { color: ink, maxRotation: 60 }, grid: { color: line } }, y: { beginAtZero: true, ticks: { color: ink }, grid: { color: line } } }; }
+  charts[id] = new Chart($(id), cfg);
+}
+
+/* ===== render ===== */
+function rupees(n) { n = Number(n) || 0; var a = Math.abs(n); if (a >= 1e7) return '₹ ' + (n / 1e7).toFixed(2) + ' Cr'; if (a >= 1e5) return '₹ ' + (n / 1e5).toFixed(2) + ' L'; return '₹ ' + inr(n); }
+function kpiCard(k) { return '<div class="kpi"' + (k[3] ? ' title="' + esc(k[3]) + '"' : '') + '><span class="l">' + k[0] + '</span><b class="' + (k[2] || '') + '">' + k[1] + '</b>' + (k[4] ? '<small>' + k[4] + '</small>' : '') + '</div>'; }
+function renderAll() {
+  var tot = VIEW.reduce(function (s, r) { return s + r.amt; }, 0), done = VIEW.filter(function (r) { return isDone(r.status); }).length;
+  var pend = VIEW.filter(function (r) { return stClass(r.status) === 'PEND'; }).length;
+  $('kpis').innerHTML = [['Total records', VIEW.length + (VIEW.length !== REC.length ? ' / ' + REC.length : '')], ['Order value', rupees(tot), 'info', '₹ ' + inr(tot)], ['Done / closed', done, 'ok'], ['Payment pending', pend, 'bad', '', 'orders'], ['Companies', Object.keys(group(function (r) { return r.company; })).length]]
+    .map(kpiCard).join('');
+  renderRecords(); renderTables(); renderCharts(); renderFollow(); renderSheet(); renderPending();
+}
+function renderFollow() {
+  $('tFollow').innerHTML = VIEW.map(function (r) {
+    return '<tr><td data-l="PO" class="nw"><b>' + esc(r.po) + '</b></td><td data-l="Company">' + esc(r.company) + '</td><td data-l="Status"><span class="tag ' + stClass(r.status) + '">' + esc(r.status) + '</span></td>' +
+      r.steps.map(function (s, i) { return '<td data-l="' + STEPS[i].name + '"><span class="sb ' + sbCls(s) + '">' + s.yes + ' / ' + s.total + '</span>' + (s.planned ? '<span class="plan">Plan ' + esc(s.planned) + '</span>' : '') + '</td>'; }).join('') +
+      '<td><button class="btn sm" data-e="' + r.id + '">✎ Edit</button></td></tr>';
+  }).join('') || '<tr><td colspan="8" class="empty">No records match these filters.</td></tr>';
+}
+function renderSheet() {
+  var pages = Math.max(1, Math.ceil(VIEW.length / PER)); if (sPage >= pages) sPage = pages - 1;
+  $('shHead').innerHTML = '<tr><th></th><th>S.NO</th>' + SHEET_COLS.map(function (c) { return '<th' + (STEP_COLS[c] ? ' class="hs"' : '') + '>' + esc(c) + '</th>'; }).join('') + '</tr>';
+  $('shBody').innerHTML = VIEW.slice(sPage * PER, sPage * PER + PER).map(function (r) {
+    return '<tr><td><button class="btn sm" data-e="' + r.id + '">✎</button></td><td class="r"><b>' + r.sn + '</b></td>' + SHEET_COLS.map(function (c) { return '<td class="pre sc' + (STEP_COLS[c] ? ' ts' : '') + '">' + esc(r.raw[c]) + '</td>'; }).join('') + '</tr>';
+  }).join('');
+  $('sInfo').textContent = VIEW.length ? 'Page ' + (sPage + 1) + ' of ' + pages + ' · ' + VIEW.length + ' records · ' + (SHEET_COLS.length + 1) + ' columns' : 'No records';
+  $('sPrev').disabled = sPage === 0; $('sNext').disabled = sPage >= pages - 1;
+}
+function renderRecords() {
+  var pages = Math.max(1, Math.ceil(VIEW.length / PER)); if (page >= pages) page = pages - 1;
+  $('tb').innerHTML = VIEW.slice(page * PER, page * PER + PER).map(function (r) {
+    return '<tr><td data-l="PO" class="nw"><b>' + esc(r.po) + '</b></td><td data-l="PO date" class="nw">' + esc(r.poDate) + '</td><td data-l="Company">' + esc(r.company) + '</td><td data-l="Location">' + esc(r.loc) +
+      '</td><td data-l="Items" class="pre">' + esc(r.size) + '</td><td data-l="Status"><span class="tag ' + stClass(r.status) + '">' + esc(r.status) + '</span></td><td data-l="Follow-up"><div class="sbs">' + r.steps.map(function (s, i) { return '<span class="sb ' + sbCls(s) + '" title="' + STEPS[i].name + '">' + STEPS[i].short + ' ' + s.yes + '/' + s.total + '</span>'; }).join('') + '</div></td><td data-l="Employee">' + esc(r.emp) +
+      '</td><td data-l="Amount" class="r">' + (r.amt ? inr(r.amt) : '') + '</td><td><button class="btn sm" data-e="' + r.id + '">✎ Edit</button></td></tr>';
+  }).join('');
+  $('emptyR').hidden = VIEW.length > 0; $('pInfo').textContent = VIEW.length ? 'Page ' + (page + 1) + ' of ' + pages + ' · ' + VIEW.length + ' records' : '';
+  $('pPrev').disabled = page === 0; $('pNext').disabled = page >= pages - 1;
+}
+function fillTable(id, map, sortFn, labelFn) {
+  var arr = Object.keys(map).map(function (k) { return map[k]; }).sort(sortFn);
+  $(id).innerHTML = arr.map(function (g) { return '<tr><td>' + esc(labelFn ? labelFn(g.k) : g.k) + '</td><td class="r">' + g.n + '</td><td class="r">' + inr(g.amt) + '</td><td class="r">' + g.done + '</td><td class="r">' + (g.n - g.done) + '</td></tr>'; }).join('') || '<tr><td colspan="5" class="empty">No data</td></tr>';
+  return arr;
+}
+function monthLabel(k) { if (k === 'No date') return k; var d = new Date(k + '-01T00:00:00'); return d.toLocaleString('en-IN', { month: 'short', year: 'numeric' }); }
+function dayLabel(k) { if (k === 'No date') return k; var p = k.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+function renderTables() {
+  fillTable('tDaily', group(function (r) { return r.iso || 'No date'; }), function (a, b) { return b.k.localeCompare(a.k); }, dayLabel);
+  fillTable('tMonthly', group(function (r) { return r.month || 'No date'; }), function (a, b) { return b.k.localeCompare(a.k); }, monthLabel);
+  fillTable('tEmp', group(function (r) { return r.emp; }), function (a, b) { return b.n - a.n; });
+}
+function renderCharts() {
+  var st = group(function (r) { return r.status; }), sa = Object.keys(st).sort(function (a, b) { return st[b].n - st[a].n; });
+  chart('c-status', { type: 'doughnut', data: { labels: sa, datasets: [{ data: sa.map(function (k) { return st[k].n; }), backgroundColor: PAL, borderColor: cssv('--card') }] } });
+  var mo = group(function (r) { return r.month || 'No date'; }), ma = Object.keys(mo).filter(function (k) { return k !== 'No date'; }).sort();
+  var ml = ma.map(monthLabel), mn = ma.map(function (k) { return mo[k].n; }), mv = ma.map(function (k) { return Math.round(mo[k].amt); });
+  chart('c-month', { type: 'bar', data: { labels: ml, datasets: [{ label: 'Orders', data: mn, backgroundColor: PAL[0] }] } });
+  chart('c-amt', { type: 'bar', data: { labels: ml, datasets: [{ label: 'Value', data: mv, backgroundColor: PAL[2] }] } });
+  chart('c-month2', { type: 'bar', data: { labels: ml, datasets: [{ label: 'Orders', data: mn, backgroundColor: PAL[0], yAxisID: 'y' }, { label: 'Value (₹)', data: mv, type: 'line', borderColor: PAL[1], backgroundColor: PAL[1], yAxisID: 'y1' }] },
+    options: { plugins: { legend: { display: true, labels: { color: cssv('--mut') } } } } });
+  if (charts['c-month2']) { var o = charts['c-month2'].options.scales; o.y1 = { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { color: cssv('--mut') } }; charts['c-month2'].update(); }
+  var co = group(function (r) { return r.company || '(blank)'; }), ca = Object.keys(co).sort(function (a, b) { return co[b].amt - co[a].amt; }).slice(0, 10);
+  chart('c-comp', { type: 'bar', data: { labels: ca, datasets: [{ label: 'Value', data: ca.map(function (k) { return Math.round(co[k].amt); }), backgroundColor: PAL[4] }] }, options: { indexAxis: 'y' } });
+  var dy = group(function (r) { return r.iso; }), da = Object.keys(dy).filter(Boolean).sort().slice(-45);
+  chart('c-day', { type: 'bar', data: { labels: da.map(dayLabel), datasets: [{ label: 'Orders', data: da.map(function (k) { return dy[k].n; }), backgroundColor: PAL[0] }] } });
+  var em = group(function (r) { return r.emp; }), ea = Object.keys(em).sort(function (a, b) { return em[b].n - em[a].n; });
+  chart('c-emp', { type: 'bar', data: { labels: ea, datasets: [{ label: 'Orders', data: ea.map(function (k) { return em[k].n; }), backgroundColor: PAL[0] }] } });
+  chart('c-empamt', { type: 'bar', data: { labels: ea, datasets: [{ label: 'Value', data: ea.map(function (k) { return Math.round(em[k].amt); }), backgroundColor: PAL[2] }] } });
+  var dn = STEPS.map(function (S, i) { return VIEW.reduce(function (a, r) { return a + r.steps[i].yes; }, 0); });
+  var pd = STEPS.map(function (S, i) { return VIEW.reduce(function (a, r) { return a + (r.steps[i].total - r.steps[i].yes); }, 0); });
+  ['c-steps', 'c-steps2'].forEach(function (id) {
+    chart(id, { type: 'bar', data: { labels: STEPS.map(function (S) { return S.name; }), datasets: [{ label: 'Done (YES)', data: dn, backgroundColor: PAL[2] }, { label: 'Pending (NO)', data: pd, backgroundColor: PAL[3] }] }, options: { plugins: { legend: { display: true, labels: { color: cssv('--mut') } } } } });
+    var sc = charts[id].options.scales; sc.x.stacked = true; sc.y.stacked = true; charts[id].update();
+  });
+}
+
+/* ===== Pending items + payment pending ===== */
+var PEND_ROWS = [];
+function dmy(iso) { return iso ? isoToDmy(iso) : ''; }
+function daysBetween(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
+function orderItems(raw) {
+  var sz = lines(raw['SIZE']), pr = lines(raw['PRICE']), dl = lines(raw['DEL DATE AS PER PO']), out = [];
+  var dd = dl.map(toISO).filter(Boolean), one = dd.length === 1 ? dd[0] : '';
+  sz.forEach(function (l, i) { var p = parseLine(l); if (p) out.push({ item: p.item, qty: p.qty, price: parseFloat(pr[i]) || 0, del: toISO(dl[i]) || one }); });
+  return out;
+}
+function dispLines(raw) { var o = []; lines(raw['SEND ITEM / DISPATCHED DATE & INVOICE NO']).forEach(function (l) { var p = parseSend(l); if (p) o.push(p); }); return o; }
+function buildPending() {
+  var rows = [], t0 = today();
+  VIEW.forEach(function (r) {
+    if (isDone(r.status)) return;
+    var items = orderItems(r.raw), ds = dispLines(r.raw), pool = {}, last = {};
+    ds.forEach(function (d) { var k = key(d.item); (pool[k] = pool[k] || []).push({ d: d, rem: Number(d.qty) || 0 }); });
+    items.forEach(function (it, i) { last[key(it.item)] = i; });
+    items.forEach(function (it, idx) {
+      var k = key(it.item), need = it.qty, sends = [], p = pool[k] || [];
+      p.forEach(function (x) { if (need <= 0 || x.rem <= 0) return; var t = Math.min(need, x.rem); sends.push({ qty: r2(t), date: x.d.date, inv: x.d.invoice }); x.rem = r2(x.rem - t); need = r2(need - t); });
+      if (last[k] === idx) p.forEach(function (x) { if (x.rem > 0) { sends.push({ qty: r2(x.rem), date: x.d.date, inv: x.d.invoice }); x.rem = 0; } });
+      if (need <= 0) return;
+      rows.push({ r: r, item: it.item, oQty: it.qty, del: it.del, sends: sends, pQty: need, isLate: !!(it.del && it.del <= t0), late: it.del && it.del <= t0 ? daysBetween(it.del, t0) : 0 });
+    });
+  });
+  return rows;
+}
+function payRows() {
+  var t0 = today();
+  return VIEW.filter(function (r) { return stClass(r.status) === 'PEND'; }).map(function (r) {
+    var ds = dispLines(r.raw), dates = ds.map(function (d) { return d.date; }).filter(Boolean).sort(), invs = {};
+    ds.forEach(function (d) { if (d.invoice) invs[d.invoice] = 1; });
+    var last = dates.length ? dates[dates.length - 1] : '';
+    return { r: r, amt: r.amt, last: last, inv: Object.keys(invs).join(', '), age: last ? Math.max(0, daysBetween(last, t0)) : null };
+  }).sort(function (a, b) { return (b.age == null ? -1 : b.age) - (a.age == null ? -1 : a.age); });
+}
+function ageCls(n) { return n == null ? '' : (n > 60 ? 'bad' : (n > 30 ? 'warn' : 'ok')); }
+function stamp0(r) { return String(r.raw['TIMESTAMP'] || '').split(' ')[0]; }
+function renderPending() {
+  PEND_ROWS = buildPending();
+  var lateN = PEND_ROWS.filter(function (x) { return x.isLate; }).length, pq = PEND_ROWS.reduce(function (a, x) { return a + x.pQty; }, 0), ords = {};
+  PEND_ROWS.forEach(function (x) { ords[x.r.id] = 1; });
+  var pay = payRows(), payAmt = pay.reduce(function (a, x) { return a + x.amt; }, 0);
+  $('pkpis').innerHTML = [['Pending item lines', PEND_ROWS.length, 'warn'], ['Total pending qty', inr(pq), 'warn'], ['Orders with pending', Object.keys(ords).length], ['Overdue lines', lateN, lateN ? 'bad' : 'ok'], ['Payment pending orders', pay.length, 'bad'], ['Payment pending', rupees(payAmt), 'bad', '₹ ' + inr(payAmt)]]
+    .map(kpiCard).join('');
+  var h = '';
+  PEND_ROWS.forEach(function (x) {
+    var r = x.r, ss = x.sends.length ? x.sends : [null];
+    ss.forEach(function (s, i) {
+      var first = i === 0;
+      h += '<tr' + (first ? '' : ' class="sub"') + '>' +
+        (first ? '<td class="nw">' + esc(stamp0(r)) + '</td><td class="nw"><b>' + esc(r.po) + '</b></td><td class="nw">' + esc(r.poDate) + '</td><td>' + esc(r.company) + '</td><td class="nw" style="min-width:200px">' + esc(x.item) + '</td><td class="r">' + inr(x.oQty) + '</td>' : '<td colspan="6"></td>') +
+        '<td class="nw">' + (s ? esc(x.item) : '') + '</td><td class="r">' + (s ? inr(s.qty) : '') + '</td><td class="nw">' + (s ? dmy(s.date) : '') + '</td><td class="nw">' + (s ? esc(s.inv) : '') + '</td>' +
+        (first ? '<td class="pi nw">' + esc(x.item) + '</td><td class="r pq">' + inr(x.pQty) + '</td><td class="nw">' + dmy(x.del) + '</td><td class="r">' + (!x.del ? '<span class="sb">No del date</span>' : (x.isLate ? '<span class="sb bad">Delay ' + x.late + ' din</span>' : '<span class="sb ok">On time</span>')) + '</td>' : '<td colspan="4"></td>') +
+        '<td class="nw">' + (first ? '<button class="btn sm" data-e="' + r.id + '">✎ Edit</button>' : '') + '</td></tr>';
+    });
+  });
+  $('pBody').innerHTML = h || '<tr><td colspan="15" class="empty">Nothing pending for these filters.</td></tr>';
+  var co = {};
+  pay.forEach(function (x) { var k = x.r.company || '(blank)', g = co[k] || (co[k] = { k: k, n: 0, amt: 0, age: 0 }); g.n++; g.amt += x.amt; if (x.age != null && x.age > g.age) g.age = x.age; });
+  var ca = Object.keys(co).map(function (k) { return co[k]; }).sort(function (a, b) { return b.amt - a.amt; });
+  $('payCo').innerHTML = ca.map(function (g) { return '<tr><td>' + esc(g.k) + '</td><td class="r">' + g.n + '</td><td class="r">' + inr(g.amt) + '</td><td class="r"><span class="sb ' + ageCls(g.age) + '">' + g.age + '</span></td></tr>'; }).join('') +
+    (ca.length ? '<tr class="tot"><td>TOTAL</td><td class="r">' + pay.length + '</td><td class="r">' + inr(payAmt) + '</td><td></td></tr>' : '<tr><td colspan="4" class="empty">No payment pending.</td></tr>');
+  $('payBody').innerHTML = pay.map(function (x) {
+    return '<tr><td data-l="PO" class="nw"><b>' + esc(x.r.po) + '</b></td><td data-l="PO date" class="nw">' + esc(x.r.poDate) + '</td><td data-l="Company">' + esc(x.r.company) + '</td><td data-l="Invoice">' + esc(x.inv) + '</td><td data-l="Last dispatch" class="nw">' + dmy(x.last) +
+      '</td><td data-l="Amount" class="r">' + inr(x.amt) + '</td><td data-l="Age">' + (x.age == null ? '' : '<span class="sb ' + ageCls(x.age) + '">' + x.age + ' d</span>') + '</td><td><button class="btn sm" data-e="' + x.r.id + '">✎ Edit</button></td></tr>';
+  }).join('');
+  var top = ca.slice(0, 10);
+  chart('c-payco', { type: 'bar', data: { labels: top.map(function (g) { return g.k; }), datasets: [{ label: 'Payment pending', data: top.map(function (g) { return Math.round(g.amt); }), backgroundColor: PAL[3] }] }, options: { indexAxis: 'y' } });
+  var bk = [0, 0, 0, 0, 0];
+  pay.forEach(function (x) { bk[x.age == null ? 4 : (x.age <= 30 ? 0 : (x.age <= 60 ? 1 : (x.age <= 90 ? 2 : 3)))] += x.amt; });
+  chart('c-payage', { type: 'bar', data: { labels: ['0–30 d', '31–60 d', '61–90 d', '90+ d', 'No date'], datasets: [{ label: 'Amount', data: bk.map(Math.round), backgroundColor: [PAL[2], PAL[1], PAL[3], '#7f1d1d', PAL[8]] }] } });
+}
+function exportPending() {
+  if (!PEND_ROWS.length) return toast('No pending items to export', true);
+  var out = [['TIMESTAMP', 'CUST PO', 'PO DATE', 'COMPANY NAME', 'SIZE', 'ORDER QTY', 'SEND ITEM', 'QTY', 'DISPATCHED DATE', 'INVOICE NO', 'PENDING ITEM', 'PENDING QTY', 'DEL DATE', 'DELIVERY']];
+  PEND_ROWS.forEach(function (x) {
+    var r = x.r, ss = x.sends.length ? x.sends : [null];
+    var dl = !x.del ? 'No del date' : (x.isLate ? 'Delay ' + x.late + ' din' : 'On time');
+    ss.forEach(function (s, i) {
+      var f = i === 0;
+      out.push([f ? stamp0(r) : '', f ? r.po : '', f ? r.poDate : '', f ? r.company : '', f ? x.item : '', f ? x.oQty : '',
+        s ? x.item : '', s ? s.qty : '', s ? dmy(s.date) : '', s ? s.inv : '',
+        f ? x.item : '', f ? x.pQty : '', f ? dmy(x.del) : '', f ? dl : '']);
+    });
+  });
+  var csv = out.map(function (r) { return r.map(function (c) { return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'O2D_Pending_' + today() + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); toast('CSV downloaded ✓');
+}
+document.querySelectorAll('[data-pm]').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('[data-pm]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('pm-items').hidden = b.dataset.pm !== 'items'; $('pm-pay').hidden = b.dataset.pm !== 'pay'; $('pExport').hidden = b.dataset.pm !== 'items';
+    window.dispatchEvent(new Event('resize'));
+  };
+});
+$('pExport').onclick = exportPending;
+
+/* ===== editor ===== */
+function calc() {
+  var o = {}, p = {}, nm = {}, ordr = [], s = {}, sOrd = [];
+  ord.forEach(function (i) { var k = key(i.item); if (!k || !(Number(i.qty) > 0)) return; if (!(k in o)) { o[k] = 0; ordr.push(k); nm[k] = norm(i.item); p[k] = Number(i.price) || 0; } o[k] += Number(i.qty); });
+  disp.forEach(function (d) { var k = key(d.item); if (!k || !(Number(d.qty) > 0)) return; if (!(k in s)) { s[k] = 0; sOrd.push(k); if (!nm[k]) nm[k] = norm(d.item); } s[k] += Number(d.qty); });
+  var pend = [], extra = [], total = 0;
+  ordr.forEach(function (k) { var df = r2(o[k] - (s[k] || 0)); if (df > 0) pend.push({ item: nm[k], qty: df }); if (df < 0) extra.push(nm[k] + ' ' + df); });
+  sOrd.forEach(function (k) { if (!(k in o)) extra.push(nm[k] + ' -' + r2(s[k])); total += s[k] * (p[k] || 0); });
+  return { pend: pend, extra: extra, total: r2(total), hasSent: sOrd.length > 0 };
+}
+function showCalc() {
+  var c = calc();
+  clearTimeout(showCalc.t); showCalc.t = setTimeout(renderSteps, 300);
+  $('calc').innerHTML = 'Pending:<b>' + (c.pend.length ? esc(c.pend.map(function (x) { return x.item + ' ' + x.qty; }).join(', ')) : 'none') + '</b> · Extra: <b>' + (c.extra.length ? esc(c.extra.join(', ')) : 'none') + '</b> · Total: <b>₹ ' + inr(c.total) + '</b>';
+}
+var LF = { ord: [['item', 'text', 'Item', 'dlItem'], ['qty', 'number', 'Qty'], ['price', 'number', 'Price'], ['delDate', 'date', '']], disp: [['item', 'text', 'Item', 'dlItem'], ['qty', 'number', 'Qty'], ['date', 'date', ''], ['invoice', 'text', 'Invoice no']] };
+function renderLines(kind) {
+  var arr = kind === 'ord' ? ord : disp, box = $('l-' + kind); box.innerHTML = '';
+  arr.forEach(function (l, i) {
+    var d = document.createElement('div'); d.className = 'ln';
+    d.innerHTML = LF[kind].map(function (f) { return '<input data-f="' + f[0] + '" type="' + f[1] + '"' + (f[1] === 'number' ? ' step="any" min="0"' : '') + (f[3] ? ' class="ac" autocomplete="off"' : '') + ' placeholder="' + (f[2] || '') + '" aria-label="' + f[0] + '" value="' + esc(l[f[0]]) + '">'; }).join('') + '<button type="button" class="x" aria-label="Remove">✕</button>';
+    d.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', function () { l[inp.dataset.f] = inp.value; showCalc(); }); });
+    d.querySelector('.x').onclick = function () { arr.splice(i, 1); if (kind === 'ord') STEPS.forEach(function (S, si) { if (stp[si]) stp[si].splice(i, 1); }); renderLines(kind); showCalc(); renderSteps(); };
+    box.appendChild(d);
+  });
+}
+function openEditor(id) {
+  var rec = id ? REC.filter(function (r) { return r.id === id; })[0] : null; editing = rec; $('mErr').hidden = true;
+  var raw = rec ? rec.raw : {};
+  $('mTitle').textContent = rec ? 'Edit record · ' + rec.po : 'New record';
+  $('f-po').value = raw['CUST PO'] || ''; $('f-poDate').value = rec ? toISO(raw['PO DATE']) : today();
+  $('f-company').value = raw['COMPANY NAME'] || ''; $('f-loc').value = raw['LOCATION'] || ''; $('f-emp').value = raw['EMPLOYEE'] || '';
+  var ss = {}; REC.forEach(function (r) { if (r.status[0] !== '(') ss[r.status] = 1; }); if (rec && rec.status[0] !== '(') ss[rec.status] = 1;
+  $('f-status').innerHTML = '<option value="">(auto)</option>' + Object.keys(ss).sort().map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('');
+  $('f-status').value = rec && rec.status[0] !== '(' ? rec.status : '';
+  var sz = lines(raw['SIZE']), pr = lines(raw['PRICE']), dl = lines(raw['DEL DATE AS PER PO']);
+  ord = []; sz.forEach(function (l, i) { var p = parseLine(l); if (p) ord.push({ item: p.item, qty: p.qty, price: pr[i] && pr[i] !== '-' ? pr[i] : '', delDate: toISO(dl[i]) }); });
+  disp = []; lines(raw['SEND ITEM / DISPATCHED DATE & INVOICE NO']).forEach(function (l) { var p = parseSend(l); if (p) disp.push(p); });
+  if (!rec && !ord.length) ord.push({ item: '', qty: '', price: '', delDate: '' });
+  stp = []; STEPS.forEach(function (S, si) {
+    var sl = lines(raw[S.status]), al = lines(raw[S.actual]);
+    stp[si] = ord.map(function (o, i) { var y = isYes(sl[i]), orig = al[i] || ''; return { yes: y, orig: orig, date: y ? toISO(orig) : '' }; });
+  });
+  renderLines('ord'); renderLines('disp'); showCalc(); renderSteps(); $('ov').classList.add('on'); document.body.style.overflow = 'hidden';
+}
+function ensureStp() {
+  STEPS.forEach(function (S, si) { stp[si] = stp[si] || []; while (stp[si].length < ord.length) stp[si].push({ yes: false, orig: '', date: '' }); stp[si].length = ord.length; });
+}
+function editPlan(si, i) {
+  var ts = (editing && toISO(editing.raw['TIMESTAMP'])) || today();
+  if (si === 0) return addDays(ts, 2); if (si === 1) return addDays(ts, 1); if (si === 3) return addDays(ts, 3);
+  var s = stp[1] && stp[1][i]; return s && s.yes && s.date ? addDays(s.date, 7) : '';
+}
+function planSpan(si, i) { var d = editPlan(si, i); return d ? '<span class="plan">Plan ' + isoToDmy(d) + '</span>' : '<span class="plan">Plan: Check RM YES ke baad</span>'; }
+function renderSteps() {
+  var box = $('steps'); ensureStp();
+  var rows = ord.map(function (l, i) { return i; }).filter(function (i) { return norm(ord[i].item); });
+  if (!rows.length) { box.innerHTML = '<div class="hint">Add items above to set follow-up.</div>'; return; }
+  var raw = editing ? editing.raw : {};
+  var h = '<div class="tw"><table><thead><tr><th>Item</th>' + STEPS.map(function (S) { return '<th>' + S.name + '</th>'; }).join('') + '</tr></thead><tbody>';
+  rows.forEach(function (i) {
+    h += '<tr><td>' + esc(ord[i].item) + '</td>' + STEPS.map(function (S, si) {
+      var s = stp[si][i];
+      return '<td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-si="' + si + '" data-i="' + i + '"' + (s.yes ? ' checked' : '') + '><b>' + (s.yes ? 'YES' : 'NO') + '</b></label>' +
+        (s.yes ? '<input type="date" data-ds="' + si + '" data-di="' + i + '" value="' + esc(s.date) + '" style="margin-top:4px;width:100%">' : '') + planSpan(si, i) + '</td>';
+    }).join('') + '</tr>';
+  });
+  box.innerHTML = h + '</tbody></table></div>';
+}
+$('steps').addEventListener('change', function (e) {
+  var t = e.target;
+  if (t.dataset.si != null) { var s = stp[Number(t.dataset.si)][Number(t.dataset.i)]; s.yes = t.checked; s.date = t.checked ? (s.date || today()) : ''; renderSteps(); }
+  else if (t.dataset.ds != null) { stp[Number(t.dataset.ds)][Number(t.dataset.di)].date = t.value; }
+});
+function closeEditor() { $('ov').classList.remove('on'); document.body.style.overflow = ''; editing = null; }
+function padR(s, n) { return s.length >= n ? s + ' ' : s + ' '.repeat(n - s.length); }
+
+async function save() {
+  if (saving) return; var err = $('mErr'); err.hidden = true;
+  var items = ord.filter(function (i) { return norm(i.item) && Number(i.qty) > 0; }), ds = disp.filter(function (d) { return norm(d.item) && Number(d.qty) > 0; });
+  if (!norm($('f-po').value)) { err.textContent = 'Enter the customer PO.'; err.hidden = false; return; }
+  if (!norm($('f-company').value)) { err.textContent = 'Enter the company name.'; err.hidden = false; return; }
+  var hadRaw = editing && norm(editing.raw['SIZE']) !== '';
+  if (!items.length && !(hadRaw && !ord.length)) { err.textContent = 'Add at least one item with a quantity.'; err.hidden = false; return; }
+  var c = calc(), status = $('f-status').value || (!c.hasSent ? 'PROCESSING' : (c.pend.length ? 'ITEM PARTIALLY' : 'DONE'));
+  var p = { 'CUST PO': norm($('f-po').value), 'PO DATE': (function () { var d = $('f-poDate').value.split('-'); return d.length === 3 ? d[2] + '-' + d[1] + '-' + d[0] : ''; })(),
+    'COMPANY NAME': norm($('f-company').value), 'LOCATION': norm($('f-loc').value), 'EMPLOYEE': norm($('f-emp').value) || null, 'STATUS': status };
+  if (items.length) {
+    p['SIZE'] = items.map(function (i) { return norm(i.item) + ' ' + Number(i.qty); }).join('\n');
+    p['PRICE'] = items.map(function (i) { return i.price === '' || i.price == null ? '-' : String(i.price); }).join('\n');
+    p['DEL DATE AS PER PO'] = items.map(function (i) { return i.delDate ? isoToDmy(i.delDate) : '-'; }).join('\n');
+    p['QTY'] = items.map(function (i) { return String(Number(i.qty)); }).join('\n');
+    p['ITEM'] = items.map(function (i) { return norm(i.item); }).join('\n');
+    p['SEND ITEM / DISPATCHED DATE & INVOICE NO'] = ds.map(function (d) { return padR(norm(d.item) + ' ' + Number(d.qty), 30) + '— ' + (d.date ? isoToDmy(d.date) : '-') + ' - ' + norm(d.invoice); }).join('\n') || null;
+    p['SEND QTY (Auto)'] = ds.map(function (d) { return norm(d.item) + ' ' + Number(d.qty); }).join('\n') || null;
+    p['PENDING ITEM AUTO'] = c.pend.map(function (x) { return x.item + ' ' + x.qty; }).join('\n') || null;
+    p['EXTRA QTY ISSUED [M-N] F Auto'] = c.extra.join('\n') || null;
+    p['TOTAL AMT'] = c.hasSent ? String(c.total) : null;
+  }
+  if (items.length) {
+    var idx = []; ord.forEach(function (i, ix) { if (norm(i.item) && Number(i.qty) > 0) idx.push(ix); });
+    ensureStp();
+    STEPS.forEach(function (S, si) {
+      var sv = [], ac = [];
+      idx.forEach(function (ix) {
+        var s = stp[si][ix] || { yes: false }, d = s.date;
+        if (s.yes) {
+          sv.push('YES');
+          if (s.orig && s.orig !== '-' && (!d || d === toISO(s.orig))) ac.push(s.orig); else ac.push(isoToDmy(d || today()));
+        } else { sv.push('NO'); ac.push('-'); }
+      });
+      p[S.status] = sv.join('\n'); p[S.actual] = ac.join('\n');
+      p[S.planned] = idx.map(function (ix) { var d = editPlan(si, ix); return d ? isoToDmy(d) : '-'; }).join('\n');
+    });
+  }
+  saving = true; $('mSave').disabled = true; $('mSave').textContent = 'Saving…';
+  var res;
+  if (editing) res = await sb.from(TABLE).update(p).eq('id', editing.id).select();
+  else { p['TIMESTAMP'] = nowStamp(); res = await sb.from(TABLE).insert(p).select(); }
+  saving = false; $('mSave').disabled = false; $('mSave').textContent = '💾 Save to Supabase';
+  if (res.error) { err.textContent = res.error.message; err.hidden = false; return; }
+  if (!res.data || !res.data.length) { err.textContent = 'Nothing was saved. Check that your user is allowed to update this table.'; err.hidden = false; return; }
+  var wasNew = !editing; closeEditor(); toast(wasNew ? 'Record added ✓' : 'Record updated ✓'); await load();
+}
+
+/* ===== item picker: click or type any word, pick from IMS inventory + existing O2D items ===== */
+var INV = [], ACL = [], acEl = null;
+function buildAc() {
+  var m = {};
+  INV.forEach(function (i) { m[i.item_name] = { name: i.item_name, stock: i.stock_qty, unit: i.unit || '' }; });
+  RAW.forEach(function (r) { lines(r['ITEM']).forEach(function (n) { n = norm(n); if (n && !m[n]) m[n] = { name: n, stock: null, unit: '' }; }); });
+  ACL = Object.keys(m).sort().map(function (k) { return m[k]; });
+}
+function acHide() { $('acBox').hidden = true; acEl = null; }
+function acShow(inp) {
+  acEl = inp;
+  var q = inp.value.toLowerCase().split(/\s+/).filter(Boolean), box = $('acBox');
+  var list = ACL.filter(function (x) { var n = x.name.toLowerCase(); return q.every(function (t) { return n.indexOf(t) >= 0; }); }).slice(0, 80);
+  if (!list.length) { box.hidden = true; return; }
+  box.innerHTML = list.map(function (x) {
+    return '<div class="aco" data-n="' + esc(x.name) + '"><span>' + esc(x.name) + '</span>' + (x.stock != null ? '<small>Stock ' + Number(x.stock).toLocaleString('en-IN') + (x.unit ? ' ' + esc(x.unit) : '') + '</small>' : '') + '</div>';
+  }).join('');
+  var r = inp.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(r.left, innerWidth - 280)) + 'px'; box.style.minWidth = Math.min(Math.max(r.width, 260), innerWidth - 16) + 'px'; box.hidden = false;
+  var h = Math.min(260, box.offsetHeight);
+  box.style.top = (r.bottom + h + 8 > innerHeight && r.top > h + 8 ? r.top - h - 2 : r.bottom + 2) + 'px';
+}
+document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches('input.ac')) acShow(e.target); });
+document.addEventListener('click', function (e) { if (e.target.matches && e.target.matches('input.ac')) acShow(e.target); else if (!e.target.closest('#acBox')) acHide(); });
+document.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('input.ac')) acShow(e.target); });
+$('acBox').addEventListener('mousedown', function (e) {
+  e.preventDefault(); var o = e.target.closest('.aco'); if (!o || !acEl) return;
+  var inp = acEl; inp.value = o.dataset.n; inp.dispatchEvent(new Event('input', { bubbles: true })); acHide();
+  var nx = inp.nextElementSibling; if (nx && nx.focus) nx.focus();
+});
+$('ov').addEventListener('scroll', acHide);
+
+/* ===== search box suggestions: companies, PO numbers, items ===== */
+function sugHide() { $('sBox').hidden = true; }
+function sugShow() {
+  var inp = $('fq'), toks = inp.value.toLowerCase().split(/\s+/).filter(Boolean), box = $('sBox'), out = [];
+  var cs = {}, ps = {};
+  REC.forEach(function (r) { if (r.company) cs[r.company] = 1; if (r.po) ps[r.po] = 1; });
+  function m(s) { var n = String(s).toLowerCase(); return toks.every(function (t) { return n.indexOf(t) >= 0; }); }
+  Object.keys(cs).sort().filter(m).slice(0, toks.length ? 8 : 12).forEach(function (c) { out.push({ t: 'Company', v: c }); });
+  if (toks.length) {
+    Object.keys(ps).filter(m).slice(0, 6).forEach(function (p) { out.push({ t: 'PO', v: p }); });
+    ACL.filter(function (x) { return m(x.name); }).slice(0, 6).forEach(function (x) { out.push({ t: 'Item', v: x.name }); });
+  }
+  if (!out.length) { box.hidden = true; return; }
+  box.innerHTML = out.map(function (o) { return '<div class="aco" data-v="' + esc(o.v) + '"><span>' + esc(o.v) + '</span><small>' + o.t + '</small></div>'; }).join('');
+  var r = inp.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(r.left, innerWidth - 300)) + 'px'; box.style.top = (r.bottom + 2) + 'px'; box.style.minWidth = Math.min(Math.max(r.width, 300), innerWidth - 16) + 'px'; box.hidden = false;
+}
+$('fq').addEventListener('focus', sugShow); $('fq').addEventListener('input', sugShow); $('fq').addEventListener('click', sugShow);
+$('sBox').addEventListener('mousedown', function (e) {
+  e.preventDefault(); var o = e.target.closest('.aco'); if (!o) return;
+  $('fq').value = o.dataset.v; sugHide(); apply();
+});
+document.addEventListener('click', function (e) { if (e.target.id !== 'fq' && !e.target.closest('#sBox')) sugHide(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') sugHide(); });
+window.addEventListener('scroll', function (e) { if (e.target !== $('sBox')) sugHide(); }, true);
+
+/* ===== auth + events ===== */
+async function boot() {
+  var s = await sb.auth.getSession();
+  if (s.data.session) enter(s.data.session.user); else { $('login').hidden = false; $('app').hidden = true; }
+}
+function enter(u) { document.body.classList.add('in'); $('lEmail').value = u.email || $('lEmail').value; $('lPass').value = ''; $('bLogin').textContent = '👁 Show login'; $('bLogin').setAttribute('aria-expanded', 'false'); $('login').hidden = true; $('app').hidden = false; $('bOut').title = 'Signed in as ' + u.email; load(); }
+$('login').addEventListener('submit', async function (e) {
+  e.preventDefault(); $('lBtn').disabled = true; $('lErr').hidden = true;
+  var r = await sb.auth.signInWithPassword({ email: $('lEmail').value.trim(), password: $('lPass').value });
+  $('lBtn').disabled = false;
+  if (r.error) { $('lErr').textContent = r.error.message; $('lErr').hidden = false; } else enter(r.data.user);
+});
+$('bOut').onclick = async function () { await sb.auth.signOut(); location.reload(); };
+$('bLogin').onclick = function () { var h = !$('login').hidden; $('login').hidden = h; this.textContent = h ? '👁 Show login' : '🙈 Hide login'; this.setAttribute('aria-expanded', String(!h)); if (!h) window.scrollTo(0, 0); };
+function plannedPatch(raw) {
+  var ts = toISO(raw['TIMESTAMP']); if (!ts) return null;
+  var n = lines(raw['ITEM']).filter(Boolean).length || orderItems(raw).length || 1;
+  var sl = lines(raw['Status_1']), al = lines(raw['Actual_1']);
+  function mk(fn) { var a = []; for (var i = 0; i < n; i++) a.push(fn(i) || '-'); return a.join('\n'); }
+  return {
+    'Planned': mk(function () { return isoToDmy(addDays(ts, 2)); }),
+    'Planned F': mk(function () { return isoToDmy(addDays(ts, 1)); }),
+    'Planned F_1': mk(function (i) { var a = isYes(sl[i]) ? toISO(al[i]) : ''; return a ? isoToDmy(addDays(a, 7)) : ''; }),
+    'Planned F_2': mk(function () { return isoToDmy(addDays(ts, 3)); })
+  };
+}
+async function writeJobs(jobs, onProg) {
+  var bad = 0;
+  for (var i = 0; i < jobs.length; i += 10) {
+    if (onProg) onProg(Math.min(i + 10, jobs.length));
+    var res = await Promise.all(jobs.slice(i, i + 10).map(function (j) { return sb.from(TABLE).update(j.patch).eq('id', j.id).select(); }));
+    res.forEach(function (x) { if (x.error || !x.data || !x.data.length) { bad++; if (!writeJobs.err) writeJobs.err = x.error ? x.error.message : 'Update blocked (no rows changed) - check RLS/update permission'; } });
+  }
+  return bad;
+}
+async function autoSync(jobs) {
+  var bad = await writeJobs(jobs);
+  if (bad) { $('loadErr').textContent = 'Planned dates Supabase me save nahi hui: ' + writeJobs.err; $('loadErr').hidden = false; }
+  toast(bad ? bad + ' records ki Planned dates Supabase me save nahi hui' : jobs.length + ' records ki Planned dates auto update ho gayi ✓', !!bad);
+}
+async function syncPlanned() {
+  var jobs = []; REC.forEach(function (r) { var pt = plannedPatch(r.raw); if (pt) jobs.push({ id: r.id, patch: pt }); });
+  if (!jobs.length) return toast('Koi record nahi mila');
+  if (!confirm(jobs.length + ' records ki Planned dates dobara likhi jayengi. Continue?')) return;
+  var b = $('bSync'); b.disabled = true;
+  var bad = await writeJobs(jobs, function (n) { b.textContent = 'Updating ' + n + ' / ' + jobs.length + '…'; });
+  b.disabled = false; b.textContent = '⟳ Force sync planned dates';
+  toast(bad ? bad + ' records update nahi hue' : jobs.length + ' records update ho gaye ✓', !!bad); await load();
+}
+$('bSync').onclick = syncPlanned;
+$('bRefresh').onclick = function () { load(); };
+$('bNew').onclick = function () { openEditor(null); };
+$('mClose').onclick = $('mCancel').onclick = closeEditor; $('mSave').onclick = save;
+$('addOrd').onclick = function () { ord.push({ item: '', qty: '', price: '', delDate: '' }); renderLines('ord'); };
+$('addDisp').onclick = function () { disp.push({ item: '', qty: '', date: today(), invoice: '' }); renderLines('disp'); };
+$('fillPend').onclick = function () { var c = calc(); if (!c.pend.length) return toast('Nothing pending'); c.pend.forEach(function (x) { disp.push({ item: x.item, qty: x.qty, date: today(), invoice: '' }); }); renderLines('disp'); showCalc(); };
+$('tabs').addEventListener('click', function (e) {
+  var b = e.target.closest('.tab'); if (!b) return;
+  document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+  document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('on', v.id === 'v-' + b.dataset.v); });
+  window.dispatchEvent(new Event('resize'));
+});
+['fq'].forEach(function (id) { $(id).addEventListener('input', apply); });
+['fFrom', 'fTo', 'fStatus', 'fCompany', 'fEmp', 'fStep'].forEach(function (id) { $(id).addEventListener('change', apply); });
+$('fClear').onclick = function () { ['fq', 'fFrom', 'fTo', 'fStatus', 'fCompany', 'fEmp', 'fStep'].forEach(function (id) { $(id).value = ''; }); apply(); };
+$('sPrev').onclick = function () { sPage--; renderSheet(); }; $('sNext').onclick = function () { sPage++; renderSheet(); };
+$('pPrev').onclick = function () { page--; renderRecords(); }; $('pNext').onclick = function () { page++; renderRecords(); };
+document.addEventListener('click', function (e) { var b = e.target.closest('[data-e]'); if (b) openEditor(Number(b.dataset.e)); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('ov').classList.contains('on')) closeEditor(); });
+boot();
+</script>
+</body>
+</html>
