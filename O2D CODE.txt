@@ -303,7 +303,7 @@ var STEPS = [
   { name: 'Purchase RM', short: 'Purch', planned: 'Planned F_2', actual: 'Actual_3', status: 'Inform plant head / director', delay: 'Time Delay_3' }
 ];
 /* Every column of the sheet, A to AG, in order (plus EMPLOYEE) */
-var SHEET_COLS = ['TIMESTAMP', 'CUST PO', 'PO DATE', 'COMPANY NAME', 'LOCATION', 'SIZE', 'Dup', 'PRICE', 'DEL DATE AS PER PO', 'SEND ITEM / DISPATCHED DATE & INVOICE NO', 'PENDING ITEM AUTO', 'DELIVERY F', 'SEND QTY (Auto)', 'EXTRA QTY ISSUED [M-N] F Auto', 'extra', 'TOTAL AMT', 'STATUS', 'QTY', 'ITEM', 'IMS ITEM AVAL', 'STOCK AVAIL', 'ITEM / QTY / STOCK', 'EMPLOYEE',
+var SHEET_COLS = ['TIMESTAMP', 'CUST PO', 'PO DATE', 'COMPANY NAME', 'LOCATION', 'SIZE', 'PRICE', 'DEL DATE AS PER PO', 'SEND ITEM / DISPATCHED DATE & INVOICE NO', 'PENDING ITEM AUTO', 'DELIVERY F', 'SEND QTY (Auto)', 'EXTRA QTY ISSUED [M-N] F Auto', 'extra', 'TOTAL AMT', 'STATUS', 'QTY', 'ITEM', 'IMS ITEM AVAL', 'STOCK AVAIL', 'ITEM / QTY / STOCK', 'EMPLOYEE',
   'Planned', 'Actual', 'Status', 'Time Delay', 'Planned F', 'Actual_1', 'Status_1', 'Time Delay_1', 'Planned F_1', 'Actual_2', 'Status_2', 'Time Delay_2', 'Planned F_2', 'Actual_3', 'Inform plant head / director', 'Time Delay_3'];
 var STEP_COLS = {}; STEPS.forEach(function (S) { [S.planned, S.actual, S.status, S.delay].forEach(function (c) { STEP_COLS[c] = 1; }); });
 function addDays(iso, n) { if (!iso) return ''; var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
