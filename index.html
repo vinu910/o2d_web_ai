@@ -17,6 +17,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn:hover{background:var(--hover)}
 .btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 .btn.sm{padding:4px 9px;font-size:12px}
+.btn.danger{color:var(--bad);border-color:var(--bad)}.btn.danger:hover{background:rgba(185,28,28,.1)}
+.btn.danger.solid{background:#b91c1c;border-color:#b91c1c;color:#fff}.btn.danger.solid:hover{background:#991b1b}
+#dv{z-index:60}
 .btn:disabled{opacity:.55;cursor:default}
 input,select,textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-width:0}
 :focus-visible{outline:2px solid var(--pri);outline-offset:1px}
@@ -269,7 +272,12 @@ body.in #login{margin:12px auto}
       <div class="hint" id="calc"></div></div>
     <div id="mErr" class="err" hidden></div>
   </div>
-  <div class="mf"><button class="btn" id="mCancel">Cancel</button><button class="btn pri" id="mSave">💾 Save to Supabase</button></div>
+  <div class="mf"><button class="btn danger" id="mDelete" style="margin-right:auto" hidden>🗑 Delete record</button><button class="btn" id="mCancel">Cancel</button><button class="btn pri" id="mSave">💾 Save to Supabase</button></div>
+</div></div>
+<div class="ov" id="dv"><div class="modal" style="max-width:420px;margin-top:15vh">
+  <div class="mh"><h2>Delete this record?</h2></div>
+  <div class="mb"><p id="dvText" style="margin:12px 0"></p><p class="hint">This removes the row from Supabase for good. It cannot be undone.</p><div id="dvErr" class="err" hidden></div></div>
+  <div class="mf"><button class="btn" id="dvNo">Cancel</button><button class="btn danger solid" id="dvYes">Yes, delete</button></div>
 </div></div>
 <datalist id="dlCompany"></datalist><datalist id="dlLoc"></datalist><datalist id="dlEmp"></datalist><datalist id="dlItem"></datalist>
 <div id="acBox" class="acbox" hidden></div>
@@ -381,7 +389,7 @@ function fillFilters() {
   function uniq(f) { var o = {}; REC.forEach(function (r) { if (r[f]) o[r[f]] = 1; }); return Object.keys(o).sort(); }
   function opts(label, arr) { return '<option value="">' + label + '</option>' + arr.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join(''); }
   $('fStatus').innerHTML = opts('All statuses', uniq('status')); $('fCompany').innerHTML = opts('All companies', uniq('company')); $('fEmp').innerHTML = opts('All employees', uniq('emp'));
-  $('fStatus').value = keep.s; $('fCompany').value = keep.c; $('fEmp').value = keep.e;
+  $('fStatus').value = keep.s; $('fCompany').value = keep.c; $('fEmp').value = keep.e; refreshCompanyOpts();
   $('dlCompany').innerHTML = uniq('company').map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
   $('dlLoc').innerHTML = uniq('loc').map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
   $('dlEmp').innerHTML = uniq('emp').filter(function (x) { return x !== 'Unassigned'; }).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
@@ -437,7 +445,7 @@ function renderSheet() {
   var pages = Math.max(1, Math.ceil(VIEW.length / PER)); if (sPage >= pages) sPage = pages - 1;
   $('shHead').innerHTML = '<tr><th></th><th>S.NO</th>' + SHEET_COLS.map(function (c) { return '<th' + (STEP_COLS[c] ? ' class="hs"' : '') + '>' + esc(c) + '</th>'; }).join('') + '</tr>';
   $('shBody').innerHTML = VIEW.slice(sPage * PER, sPage * PER + PER).map(function (r) {
-    return '<tr><td><button class="btn sm" data-e="' + r.id + '">✎</button></td><td class="r"><b>' + r.sn + '</b></td>' + SHEET_COLS.map(function (c) { return '<td class="pre sc' + (STEP_COLS[c] ? ' ts' : '') + '">' + esc(r.raw[c]) + '</td>'; }).join('') + '</tr>';
+    return '<tr><td class="nw"><button class="btn sm" data-e="' + r.id + '" title="Edit">✎</button> <button class="btn sm danger" data-d="' + r.id + '" title="Delete">🗑</button></td><td class="r"><b>' + r.sn + '</b></td>' + SHEET_COLS.map(function (c) { return '<td class="pre sc' + (STEP_COLS[c] ? ' ts' : '') + '">' + esc(r.raw[c]) + '</td>'; }).join('') + '</tr>';
   }).join('');
   $('sInfo').textContent = VIEW.length ? 'Page ' + (sPage + 1) + ' of ' + pages + ' · ' + VIEW.length + ' records · ' + (SHEET_COLS.length + 1) + ' columns' : 'No records';
   $('sPrev').disabled = sPage === 0; $('sNext').disabled = sPage >= pages - 1;
@@ -447,7 +455,7 @@ function renderRecords() {
   $('tb').innerHTML = VIEW.slice(page * PER, page * PER + PER).map(function (r) {
     return '<tr><td data-l="PO" class="nw"><b>' + esc(r.po) + '</b></td><td data-l="PO date" class="nw">' + esc(r.poDate) + '</td><td data-l="Company">' + esc(r.company) + '</td><td data-l="Location">' + esc(r.loc) +
       '</td><td data-l="Items" class="pre">' + esc(r.size) + '</td><td data-l="Status"><span class="tag ' + stClass(r.status) + '">' + esc(r.status) + '</span></td><td data-l="Follow-up"><div class="sbs">' + r.steps.map(function (s, i) { return '<span class="sb ' + sbCls(s) + '" title="' + STEPS[i].name + '">' + STEPS[i].short + ' ' + s.yes + '/' + s.total + '</span>'; }).join('') + '</div></td><td data-l="Employee">' + esc(r.emp) +
-      '</td><td data-l="Amount" class="r">' + (r.amt ? inr(r.amt) : '') + '</td><td><button class="btn sm" data-e="' + r.id + '">✎ Edit</button></td></tr>';
+      '</td><td data-l="Amount" class="r">' + (r.amt ? inr(r.amt) : '') + '</td><td class="nw"><button class="btn sm" data-e="' + r.id + '">✎ Edit</button> <button class="btn sm danger" data-d="' + r.id + '" title="Delete">🗑 Delete</button></td></tr>';
   }).join('');
   $('emptyR').hidden = VIEW.length > 0; $('pInfo').textContent = VIEW.length ? 'Page ' + (page + 1) + ' of ' + pages + ' · ' + VIEW.length + ' records' : '';
   $('pPrev').disabled = page === 0; $('pNext').disabled = page >= pages - 1;
@@ -500,9 +508,9 @@ function orderItems(raw) {
   return out;
 }
 function dispLines(raw) { var o = []; lines(raw['SEND ITEM / DISPATCHED DATE & INVOICE NO']).forEach(function (l) { var p = parseSend(l); if (p) o.push(p); }); return o; }
-function buildPending() {
+function buildPending(src) {
   var rows = [], t0 = today();
-  VIEW.forEach(function (r) {
+  (src || VIEW).forEach(function (r) {
     if (isDone(r.status)) return;
     var items = orderItems(r.raw), ds = dispLines(r.raw), pool = {}, last = {};
     ds.forEach(function (d) { var k = key(d.item); (pool[k] = pool[k] || []).push({ d: d, rem: Number(d.qty) || 0 }); });
@@ -517,9 +525,24 @@ function buildPending() {
   });
   return rows;
 }
-function payRows() {
+/* Company dropdown: on the Pending & Payments tab, list only companies that have something pending */
+function refreshCompanyOpts() {
+  var sel = $('fCompany'), cur = sel.value, onPend = document.querySelector('.tab.on') && document.querySelector('.tab.on').dataset.v === 'pend', list, label;
+  if (onPend) {
+    var payMode = !$('pm-pay').hidden, o = {};
+    if (payMode) REC.forEach(function (r) { if (stClass(r.status) === 'PEND' && r.company) o[r.company] = 1; });
+    else buildPending(REC).forEach(function (x) { if (x.r.company) o[x.r.company] = 1; });
+    list = Object.keys(o).sort(); label = payMode ? 'All companies (payment pending)' : 'All companies (pending items)';
+  } else {
+    var all = {}; REC.forEach(function (r) { if (r.company) all[r.company] = 1; }); list = Object.keys(all).sort(); label = 'All companies';
+  }
+  sel.innerHTML = '<option value="">' + label + ' · ' + list.length + '</option>' + list.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+  sel.value = list.indexOf(cur) >= 0 ? cur : '';
+  return sel.value !== cur;
+}
+function payRows(src) {
   var t0 = today();
-  return VIEW.filter(function (r) { return stClass(r.status) === 'PEND'; }).map(function (r) {
+  return (src || VIEW).filter(function (r) { return stClass(r.status) === 'PEND'; }).map(function (r) {
     var ds = dispLines(r.raw), dates = ds.map(function (d) { return d.date; }).filter(Boolean).sort(), invs = {};
     ds.forEach(function (d) { if (d.invoice) invs[d.invoice] = 1; });
     var last = dates.length ? dates[dates.length - 1] : '';
@@ -584,6 +607,7 @@ document.querySelectorAll('[data-pm]').forEach(function (b) {
   b.onclick = function () {
     document.querySelectorAll('[data-pm]').forEach(function (x) { x.classList.toggle('on', x === b); });
     $('pm-items').hidden = b.dataset.pm !== 'items'; $('pm-pay').hidden = b.dataset.pm !== 'pay'; $('pExport').hidden = b.dataset.pm !== 'items';
+    if (refreshCompanyOpts()) apply();
     window.dispatchEvent(new Event('resize'));
   };
 });
@@ -618,7 +642,8 @@ function renderLines(kind) {
 function openEditor(id) {
   var rec = id ? REC.filter(function (r) { return r.id === id; })[0] : null; editing = rec; $('mErr').hidden = true;
   var raw = rec ? rec.raw : {};
-  $('mTitle').textContent = rec ? 'Edit record · ' + rec.po : 'New record';
+  $('mDelete').hidden = !rec;
+  $('mTitle').textContent = rec ?'Edit record · ' + rec.po : 'New record';
   $('f-po').value = raw['CUST PO'] || ''; $('f-poDate').value = rec ? toISO(raw['PO DATE']) : today();
   $('f-company').value = raw['COMPANY NAME'] || ''; $('f-loc').value = raw['LOCATION'] || ''; $('f-emp').value = raw['EMPLOYEE'] || '';
   var ss = {}; REC.forEach(function (r) { if (r.status[0] !== '(') ss[r.status] = 1; }); if (rec && rec.status[0] !== '(') ss[rec.status] = 1;
@@ -751,7 +776,9 @@ function sugHide() { $('sBox').hidden = true; }
 function sugShow() {
   var inp = $('fq'), toks = inp.value.toLowerCase().split(/\s+/).filter(Boolean), box = $('sBox'), out = [];
   var cs = {}, ps = {};
-  REC.forEach(function (r) { if (r.company) cs[r.company] = 1; if (r.po) ps[r.po] = 1; });
+  var onPend = document.querySelector('.tab.on') && document.querySelector('.tab.on').dataset.v === 'pend', allow = {};
+  if (onPend) Array.prototype.forEach.call($('fCompany').options, function (o) { if (o.value) allow[o.value] = 1; });
+  REC.forEach(function (r) { if (r.company && (!onPend || allow[r.company])) cs[r.company] = 1; if (r.po && (!onPend || allow[r.company])) ps[r.po] = 1; });
   function m(s) { var n = String(s).toLowerCase(); return toks.every(function (t) { return n.indexOf(t) >= 0; }); }
   Object.keys(cs).sort().filter(m).slice(0, toks.length ? 8 : 12).forEach(function (c) { out.push({ t: 'Company', v: c }); });
   if (toks.length) {
@@ -832,6 +859,7 @@ $('tabs').addEventListener('click', function (e) {
   var b = e.target.closest('.tab'); if (!b) return;
   document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t === b); });
   document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('on', v.id === 'v-' + b.dataset.v); });
+  if (refreshCompanyOpts()) apply();
   window.dispatchEvent(new Event('resize'));
 });
 ['fq'].forEach(function (id) { $(id).addEventListener('input', apply); });
@@ -839,7 +867,33 @@ $('tabs').addEventListener('click', function (e) {
 $('fClear').onclick = function () { ['fq', 'fFrom', 'fTo', 'fStatus', 'fCompany', 'fEmp', 'fStep'].forEach(function (id) { $(id).value = ''; }); apply(); };
 $('sPrev').onclick = function () { sPage--; renderSheet(); }; $('sNext').onclick = function () { sPage++; renderSheet(); };
 $('pPrev').onclick = function () { page--; renderRecords(); }; $('pNext').onclick = function () { page++; renderRecords(); };
-document.addEventListener('click', function (e) { var b = e.target.closest('[data-e]'); if (b) openEditor(Number(b.dataset.e)); });
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-e]'); if (b) return openEditor(Number(b.dataset.e));
+  var d = e.target.closest('[data-d]'); if (d) askDelete(Number(d.dataset.d));
+});
+
+/* ===== delete a record (row is removed from Supabase) ===== */
+var delId = null, deleting = false;
+function askDelete(id) {
+  var r = REC.filter(function (x) { return x.id === id; })[0]; if (!r) return;
+  delId = id; $('dvErr').hidden = true;
+  $('dvText').innerHTML = 'PO <b>' + esc(r.po || '(no PO)') + '</b><br>' + esc(r.company || '') + (r.poDate ? ' · ' + esc(r.poDate) : '') + '<br><span class="mut">S.NO ' + r.sn + '</span>';
+  $('dvYes').disabled = false; $('dvYes').textContent = 'Yes, delete';
+  $('dv').classList.add('on'); document.body.style.overflow = 'hidden';
+}
+function closeDelete() { $('dv').classList.remove('on'); delId = null; document.body.style.overflow = $('ov').classList.contains('on') ? 'hidden' : ''; }
+$('dvNo').onclick = closeDelete;
+$('dvYes').onclick = async function () {
+  if (deleting || delId == null) return; deleting = true; this.disabled = true; this.textContent = 'Deleting…';
+  var res = await sb.from(TABLE).delete().eq('id', delId).select();
+  deleting = false;
+  if (res.error || !res.data || !res.data.length) {
+    $('dvErr').textContent = res.error ? res.error.message : 'Nothing was deleted. Your user may not have delete permission on this table.'; $('dvErr').hidden = false;
+    this.disabled = false; this.textContent = 'Yes, delete'; return;
+  }
+  closeDelete(); if ($('ov').classList.contains('on')) closeEditor(); toast('Record deleted ✓'); await load();
+};
+$('mDelete').onclick = function () { if (editing) askDelete(editing.id); };
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('ov').classList.contains('on')) closeEditor(); });
 boot();
 </script>
